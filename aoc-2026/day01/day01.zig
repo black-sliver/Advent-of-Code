@@ -3,7 +3,7 @@ const Io = std.Io;
 
 const Pair = struct {
     id: u32,
-    count: usize,
+    count: u32,
 };
 
 fn sortByCountDesc(_: void, pair1: Pair, pair2: Pair) bool {
@@ -12,14 +12,16 @@ fn sortByCountDesc(_: void, pair1: Pair, pair2: Pair) bool {
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
-    var outw = Io.File.stdout().writer(io, &.{});
+    var stdout_buf: [36]u8 = undefined;
+    var outw = Io.File.stdout().writer(io, &stdout_buf);
     const stdout = &outw.interface;
     defer stdout.flush() catch {};
 
-    const allocator = init.gpa;
+    //const allocator = init.gpa;
+    const allocator = init.arena.allocator();
 
-    var map: std.AutoHashMap(u32, usize) = .init(allocator);
-    defer map.deinit();
+    var map: std.AutoHashMap(u32, u32) = .init(allocator);
+    defer map.deinit(); // could be skipped when using arena
 
     var read_buf: [1024]u8 = undefined;
     var file = try std.Io.Dir.cwd().openFile(io, "input.txt", .{.mode = .read_only});
@@ -33,7 +35,8 @@ pub fn main(init: std.process.Init) !void {
     }
 
     var list: std.ArrayList(Pair) = try .initCapacity(allocator, map.count());
-    defer list.deinit(allocator);
+    defer list.deinit(allocator); // could be skipped when using arena
+
     var it = map.iterator();
     while (it.next()) |entry| {
         list.appendAssumeCapacity(.{ .id = entry.key_ptr.*, .count = entry.value_ptr.* });
