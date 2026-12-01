@@ -12,4 +12,5 @@ Written in [Zig](https://ziglang.org/) 0.15.
 
 ## 2026
 
-Written in [Zig](https://ziglang.org/) 0.17.1.
+Written in [Zig](https://ziglang.org/) 0.17.1.\
+And [Lua](https://www.lua.org/) 5.5 if I find the time.
