@@ -9,3 +9,7 @@ Written in [Zig](https://ziglang.org/) 0.13.
 ## 2025
 
 Written in [Zig](https://ziglang.org/) 0.15.
+
+## 2026
+
+Written in [Zig](https://ziglang.org/) 0.17.1.
