@@ -2,11 +2,13 @@ const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
+const waypoints: [6]u8 = .{'r', 'o', 'y', 'g', 'b', 'v'};
+
 fn getDistance(allocator: Allocator, program: []const u8) !usize {
-    const waypoints: []const u8 = "roygbv";
+    // NOTE: instead of creating a map of maps, we could've assigned integer values to the program
     var map: std.AutoHashMap(u8, std.AutoHashMap(u8, u8)) = .init(allocator);
     try map.ensureTotalCapacity(waypoints.len);
-    defer map.deinit(); // could be skipped when using arena
+    defer map.deinit();
     defer {
         var it = map.iterator();
         while (it.next()) |item| {
@@ -29,27 +31,24 @@ fn getDistance(allocator: Allocator, program: []const u8) !usize {
     var res: usize = 0;
     var from: u8 = 'r';
     for (program) |to| {
-        if (to == '\n') break;
-        // TODO: FIXME: first .get can fail
-        res += map.get(from).?.get(to).?;
+        var moves = map.get(from) orelse return error.BadWaypoint;
+        res += moves.get(to).?;
         from = to;
     }
     return res;
 }
 
 fn getMaxDistance(allocator: Allocator, program: []const u8) !usize {
-    const waypoints: [6]u8 = .{'r', 'o', 'y', 'g', 'b', 'v'};
     var counts: std.AutoHashMap(u8, usize) = .init(allocator);
     defer counts.deinit();
+    try counts.ensureTotalCapacity(waypoints.len);
 
     for (waypoints) |to| {
         try counts.put(to, 0);
     }
     for (program) |to| {
-        if (to == '\n') break;
-        const entry = try counts.getOrPut(to);
-        std.debug.assert(entry.found_existing);
-        entry.value_ptr.* += 1;
+        const value_ptr = counts.getPtr(to) orelse return error.BadWaypoint;
+        value_ptr.* += 1;
     }
 
     // NOTE: we could've duplicated the string and walked backwards to find the next best instead of creating a map
@@ -67,21 +66,19 @@ fn getMaxDistance(allocator: Allocator, program: []const u8) !usize {
     var from: u8 = 'r';
     while (true) {
         const best = best_distance.get(from).?;
-        for (0..best.len) |i| {
-            const to = best[i];
-            const dist = best.len - i;
+        for (best, 0..) |to, i| {
             const entry = counts.getEntry(to) orelse unreachable;
             if (entry.value_ptr.* != 0) {
+                const dist = best.len - i;
                 res += dist + best.len * (entry.value_ptr.* - 1);
                 entry.value_ptr.* = 0;
                 from = to;
                 break;
-            } else if (i == best.len - 1) {
-                return res;
             }
+            if (i == best.len - 1) return res;
         }
     }
-    unreachable();
+    unreachable;
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -99,8 +96,10 @@ pub fn main(init: std.process.Init) !void {
     defer file.close(io);
     var file_reader = file.reader(io, &read_buf);
     const reader = &file_reader.interface;
-    const program = try reader.allocRemaining(allocator, .unlimited);
+    var program = try reader.allocRemaining(allocator, .unlimited);
     defer allocator.free(program);
+    const end = std.mem.lastIndexOfNone(u8, program, &.{'\n', '\r'});
+    program.len = if (end) |p| p + 1 else 0;
 
     const result1 = try getDistance(allocator, program);
     try stdout.print("Part1: {d}\n", .{result1});
