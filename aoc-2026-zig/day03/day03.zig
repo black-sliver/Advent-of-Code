@@ -45,12 +45,12 @@ fn part2(tiles: []const u8, stride: usize) usize {
                     const y3 = y1 + dx12;
                     if (y3 >= stride)
                         break;
-                    const corner3 = tiles[y3 * stride + x3];
-                    if (corner3 == 0)
-                        continue;
                     const dx23 = x2 - x3;
                     const y4 = y1 + dx23;
                     if (y4 >= stride)
+                        break;
+                    const corner3 = tiles[y3 * stride + x3];
+                    if (corner3 == 0)
                         continue;
                     const dx13 = x1 - x3;
                     const x4 = x2 - dx13;
