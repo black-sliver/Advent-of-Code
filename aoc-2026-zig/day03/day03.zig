@@ -79,7 +79,7 @@ pub fn main(init: std.process.Init) !void {
     defer map.deinit(); // could be skipped when using arena
 
     var read_buf: [1024]u8 = undefined;
-    var file = try std.Io.Dir.cwd().openFile(io, "input.txt", .{.mode = .read_only});
+    var file = try std.Io.Dir.cwd().openFile(io, "input.txt", .{ .mode = .read_only });
     defer file.close(io);
     var file_reader = file.reader(io, &read_buf);
     const reader = &file_reader.interface;

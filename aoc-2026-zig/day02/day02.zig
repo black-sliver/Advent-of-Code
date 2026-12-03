@@ -2,7 +2,7 @@ const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
-const waypoints: [6]u8 = .{'r', 'o', 'y', 'g', 'b', 'v'};
+const waypoints: [6]u8 = .{ 'r', 'o', 'y', 'g', 'b', 'v' };
 
 fn getDistance(allocator: Allocator, program: []const u8) !usize {
     // NOTE: instead of creating a map of maps, we could've assigned integer values to the program
@@ -92,13 +92,13 @@ pub fn main(init: std.process.Init) !void {
     const allocator = init.arena.allocator();
 
     var read_buf: [1024]u8 = undefined;
-    var file = try std.Io.Dir.cwd().openFile(io, "input.txt", .{.mode = .read_only});
+    var file = try std.Io.Dir.cwd().openFile(io, "input.txt", .{ .mode = .read_only });
     defer file.close(io);
     var file_reader = file.reader(io, &read_buf);
     const reader = &file_reader.interface;
     var program = try reader.allocRemaining(allocator, .unlimited);
     defer allocator.free(program);
-    const end = std.mem.lastIndexOfNone(u8, program, &.{'\n', '\r'});
+    const end = std.mem.lastIndexOfNone(u8, program, &.{ '\n', '\r' });
     program.len = if (end) |p| p + 1 else 0;
 
     const result1 = try getDistance(allocator, program);
