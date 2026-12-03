@@ -9,10 +9,9 @@ fn part1(tiles: []const u8, stride: usize) usize {
             const corner1 = tiles[y1 * stride + x1];
             if (corner1 == 0)
                 continue;
-            for (x1+1..stride) |x2| {
+            for (x1 + 1..@min(stride, stride + x1 - y1)) |x2| {
                 const y2 = y1 + x2 - x1;
-                if (y2 >= stride)
-                    break; // instead change the inner-most for loop?
+                std.debug.assert(y2 < stride);
                 const corner2 = tiles[y1 * stride + x2];
                 if (corner2 == 0)
                     continue;
@@ -34,19 +33,18 @@ fn part2(tiles: []const u8, stride: usize) usize {
             const corner1 = tiles[y1 * stride + x1];
             if (corner1 == 0)
                 continue;
-            for (y1..stride) |y2| {
-                for (x1+1..stride) |x2| {
+            for (y1..@min(stride, y1 + x1 + 1)) |y2| {
+                for (x1 + 1..stride) |x2| {
                     const corner2 = tiles[y2 * stride + x2];
                     if (corner2 == 0)
                         continue;
                     const dy12 = y2 - y1;
-                    if (dy12 > x1)
-                        continue;
+                    std.debug.assert(dy12 <= x1);
                     const x3 = x1 - dy12;
                     const dx12 = x2 - x1;
                     const y3 = y1 + dx12;
                     if (y3 >= stride)
-                        continue;
+                        break;
                     const corner3 = tiles[y3 * stride + x3];
                     if (corner3 == 0)
                         continue;
@@ -110,7 +108,6 @@ pub fn main(init: std.process.Init) !void {
         return error.BadInput; // not square
     }
 
-    // 914698 too high
     const result1 = part1(tiles, stride);
     try stdout.print("Part1: {d}\n", .{result1});
     const result2 = part2(tiles, stride);
