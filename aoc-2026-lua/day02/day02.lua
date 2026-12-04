@@ -1,7 +1,12 @@
-local io = require("io")
-local table = require("table")
+#!/usr/bin/env lua
 
-local line = io.lines("input.txt")()
+local args = {...}
+local input = "input.txt" -- assume in current working directory
+if args[2] and args[2]:sub(-4):lower() == ".lua" then -- assume required
+    input = args[2]:gsub("^(.*[\\/])(.*)$", "%1input.txt") -- input relative to lua file
+end
+
+local line = io.lines(input)()
 
 local waypoints = "roygbvroygbv"
 local n = #waypoints / 2

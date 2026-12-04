@@ -1,9 +1,14 @@
-local io = require("io")
-local table = require("table")
+#!/usr/bin/env lua
+
+local args = {...}
+local input = "input.txt" -- assume in current working directory
+if args[2] and args[2]:sub(-4):lower() == ".lua" then -- assume required
+    input = args[2]:gsub("^(.*[\\/])(.*)$", "%1input.txt") -- input relative to lua file
+end
 
 local map = {} -- {id: count}
 
-for line in io.lines("input.txt") do
+for line in io.lines(input) do
     local id = tonumber(line)
     map[id] = (map[id] or 0) + 1
 end
