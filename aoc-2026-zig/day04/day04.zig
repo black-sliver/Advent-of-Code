@@ -1,7 +1,7 @@
 const std = @import("std");
 const Io = std.Io;
 
-fn tryMatch(barcode: []const u8, len: usize) !bool {
+fn tryMatch(barcode: []const u8, len: usize) bool {
     for (0..len) |i| {
         var c = barcode[i];
         var n: usize = 1;
@@ -17,10 +17,10 @@ fn tryMatch(barcode: []const u8, len: usize) !bool {
     return true;
 }
 
-fn getShortestInstructions(barcode: []const u8) !usize {
+fn getShortestInstructions(barcode: []const u8) usize {
     // NOTE: we could check for all '?' or all 1-char and return 1 early
     for (1..barcode.len) |len| {
-        if (try tryMatch(barcode, len)) return len;
+        if (tryMatch(barcode, len)) return len;
     }
     return barcode.len;
 }
@@ -49,36 +49,36 @@ pub fn main(init: std.process.Init) !void {
     var part2_buffer: std.ArrayList(u8) = try .initCapacity(allocator, 23978);
     defer part2_buffer.deinit(allocator);
     while (try reader.takeDelimiter('\n')) |line| {
-        result1 += try getShortestInstructions(line);
+        result1 += getShortestInstructions(line);
         try part2_buffer.appendSlice(allocator, line);
     }
 
     try stdout.print("Part1: {d}\n", .{result1});
-    const result2 = try getShortestInstructions(part2_buffer.items);
+    const result2 = getShortestInstructions(part2_buffer.items);
     try stdout.print("Part2: {d}\n", .{result2});
 }
 
 test "part1Sample1" {
-    try std.testing.expectEqual(true, try tryMatch("rgbrgbrgbr", 3));
-    try std.testing.expectEqual(3, try getShortestInstructions("rgbrgbrgbr"));
+    try std.testing.expectEqual(true, tryMatch("rgbrgbrgbr", 3));
+    try std.testing.expectEqual(3, getShortestInstructions("rgbrgbrgbr"));
 }
 
 test "part1Sample2" {
-    try std.testing.expectEqual(2, try getShortestInstructions("?rv"));
+    try std.testing.expectEqual(2, getShortestInstructions("?rv"));
 }
 
 test "part1Sample3" {
-    try std.testing.expectEqual(5, try getShortestInstructions("o??v???y"));
+    try std.testing.expectEqual(5, getShortestInstructions("o??v???y"));
 }
 
 test "part1Sample4" {
-    try std.testing.expectEqual(4, try getShortestInstructions("??bg?v??"));
+    try std.testing.expectEqual(4, getShortestInstructions("??bg?v??"));
 }
 
 test "part1Sample5" {
-    try std.testing.expectEqual(1, try getShortestInstructions("??b?????"));
+    try std.testing.expectEqual(1, getShortestInstructions("??b?????"));
 }
 
 test "part1Sample6" {
-    try std.testing.expectEqual(1, try getShortestInstructions("???"));
+    try std.testing.expectEqual(1, getShortestInstructions("???"));
 }
