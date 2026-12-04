@@ -18,7 +18,8 @@ fn tryMatch(barcode: []const u8, len: usize) bool {
 }
 
 fn getShortestInstructions(barcode: []const u8) usize {
-    // NOTE: we could check for all '?' or all 1-char and return 1 early
+    // NOTE: checking for all '?' or single-char does not make it faster
+    if (barcode.len == 0) return 0;
     for (1..barcode.len) |len| {
         if (tryMatch(barcode, len)) return len;
     }
@@ -81,4 +82,8 @@ test "part1Sample5" {
 
 test "part1Sample6" {
     try std.testing.expectEqual(1, getShortestInstructions("???"));
+}
+
+test "bad input" {
+    try std.testing.expectEqual(0, getShortestInstructions(""));
 }
