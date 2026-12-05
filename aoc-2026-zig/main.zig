@@ -6,7 +6,7 @@ const days = [_]type{
     @import("day02/day02.zig"),
     @import("day03/day03.zig"),
     @import("day04/day04.zig"),
-    // @import("day05/day05.zig"),
+    @import("day05/day05.zig"),
     // @import("day06/day06.zig"),
     // @import("day07/day07.zig"),
     // @import("day08/day08.zig"),
