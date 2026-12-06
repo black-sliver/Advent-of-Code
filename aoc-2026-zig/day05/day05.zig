@@ -64,32 +64,38 @@ fn parseButtons(allocator: Allocator, input: []const u8) !std.ArrayList(Button)
     return res;
 }
 
-fn press(num: [3]u8, btn: Button) ![3]u8 {
+fn press(num: [4]u8, btn: Button) ![4]u8 {
     var res = num;
     switch (btn.op) {
         .Set => {
             res[0] = res[1];
             res[1] = res[2];
-            res[2] = btn.val1;
+            res[2] = res[3];
+            res[3] = btn.val1;
         },
         .Mul => {
-            var v = try std.fmt.parseInt(u16, &res, 10);
+            var v = try std.fmt.parseInt(u32, &res, 10);
             v *= btn.val1;
-            _ = std.fmt.printInt(&res, v, 10, .lower, .{ .fill = '0', .width = 3 });
+            if (v <= 9999) {
+                _ = std.fmt.printInt(&res, v, 10, .lower, .{ .fill = '0', .width = 4 });
+            }
         },
         .Div => {
             var v = try std.fmt.parseInt(u16, &res, 10);
             v = @divFloor(v, btn.val1);
-            _ = std.fmt.printInt(&res, v, 10, .lower, .{ .fill = '0', .width = 3 });
+            _ = std.fmt.printInt(&res, v, 10, .lower, .{ .fill = '0', .width = 4 });
         },
         .Bksp => {
+            res[3] = res[2];
             res[2] = res[1];
             res[1] = res[0];
             res[0] = '0';
         },
         .Oct => {
             const v = try std.fmt.parseInt(u16, &res, 10);
-            _ = std.fmt.printInt(&res, v, 8, .lower, .{ .fill = '0', .width = 3 });
+            if (v < 4096) {
+                _ = std.fmt.printInt(&res, v, 8, .lower, .{ .fill = '0', .width = 4 });
+            }
         },
         .Replace => {
             if (btn.val1 == '0') {
@@ -98,6 +104,9 @@ fn press(num: [3]u8, btn: Button) ![3]u8 {
                     res[0] = 0;
                     if (res[1] == '0') {
                         res[1] = 0;
+                        if (res[2] == '0') {
+                            res[2] = 0;
+                        }
                     }
                 }
             }
@@ -109,9 +118,9 @@ fn press(num: [3]u8, btn: Button) ![3]u8 {
 }
 
 fn part1(allocator: Allocator, buttons: []const Button) !usize {
-    var numbers: std.AutoHashMap([3]u8, void) = .init(allocator);
+    var numbers: std.AutoHashMap([4]u8, void) = .init(allocator);
     defer numbers.deinit();
-    const num0: [3]u8 = .{'0', '0', '0'};
+    const num0: [4]u8 = .{'0', '0', '0', '0'};
     try numbers.put(num0, undefined);
     for (buttons) |btn1| {
         const num1 = try press(num0, btn1);
@@ -129,6 +138,32 @@ fn part1(allocator: Allocator, buttons: []const Button) !usize {
     var it = numbers.keyIterator();
     while (it.next()) |key| {
         res += try std.fmt.parseInt(usize, key, 10);
+    }
+    return res;
+}
+
+fn part2(allocator: Allocator, buttons: []const Button) !usize {
+    var numbers_set: std.AutoHashMap([4]u8, void) = .init(allocator);
+    defer numbers_set.deinit();
+    try numbers_set.put(.{'0', '0', '0', '0'}, undefined);
+
+    var res: usize = 0;
+
+    var last_count: u32 = 0;
+    while (last_count != numbers_set.count()) {
+        last_count = numbers_set.count();
+        for (buttons) |btn| {
+            // TODO: don't recheck already checked numbers
+            var it = numbers_set.keyIterator();
+            while (it.next()) |num| {
+                const new_num = try press(num.*, btn);
+                if (!numbers_set.contains(new_num)) {
+                    try numbers_set.put(new_num, undefined);
+                    res += try std.fmt.parseInt(usize, &new_num, 10);
+                    break; // invalidates iterator
+                }
+            }
+        }
     }
     return res;
 }
@@ -155,6 +190,8 @@ pub fn main(init: std.process.Init) !void {
     defer buttons.deinit(allocator);
     const result1 = try part1(allocator, buttons.items);
     try stdout.print("Part1: {d}\n", .{result1});
+    const result2 = try part2(allocator, buttons.items);
+    try stdout.print("Part2: {d}\n", .{result2});
 }
 
 test "test1" {
@@ -162,4 +199,11 @@ test "test1" {
     defer buttons.deinit(std.testing.allocator);
     const result = try part1(std.testing.allocator, buttons.items);
     try std.testing.expectEqual(4268, result);
+}
+
+test "test2" {
+    var buttons = try parseButtons(std.testing.allocator, "[9] [*9] [/2] [1->9] [oct] [bksp]");
+    defer buttons.deinit(std.testing.allocator);
+    const result = try part2(std.testing.allocator, buttons.items);
+    try std.testing.expectEqual(35332647, result);
 }
