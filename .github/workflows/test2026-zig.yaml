@@ -1,0 +1,32 @@
+name: 'Test 2026-zig'
+on:
+  push:
+    paths:
+      - 'aoc-2026-zig/**'
+      - '.github/workflows/test2026-zig.yaml'
+  workflow_dispatch:
+
+permissions: {}  # repo is public, don't need any permissions.
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29  # v2.2.1
+        with:
+          version: 0.17.1
+      - name: Build-Test
+        run: |
+          cd aoc-2026-zig
+          zig build-exe -OReleaseFast main.zig
+      - name: Run Tests (Debug)
+        run: |
+          cd aoc-2026-zig
+          zig test main.zig
+      - name: Run Tests (Release)
+        run: |
+          cd aoc-2026-zig
+          zig test -OReleaseFast main.zig
