@@ -2,104 +2,86 @@ const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
+const Replace = struct {
+    from: u8,
+    to: u8,
+};
+
 const Op = enum {
-    Set,
-    Div,
-    Mul,
-    Oct,
-    Replace,
-    Bksp,
+    set,
+    div,
+    mul,
+    oct,
+    replaceFrom0,
+    replace,
+    bksp,
 };
 
-const Button = struct {
-    // TODO: tagged union
-    op: Op,
-    val1: u8 = 0, // char for Set and Replace, number for Div and Mul
-    val2: u8 = 0, // char for Replace, unused
-};
+const Button = union(Op) {
+    set: u8,
+    div: u8,
+    mul: u8,
+    oct: void,
+    replaceFrom0: u8, // 0-> needs special handling :(
+    replace: Replace,
+    bksp: void,
 
-fn parseButtons(allocator: Allocator, input: []const u8) !std.ArrayList(Button)
-{
-    // this can be written a lot nicer
-    var res: std.ArrayList(Button) = .empty;
-    errdefer res.deinit(allocator);
-    var p1 = std.mem.indexOfScalar(u8, input, '[');
-    while (p1 != null) {
-        const p2 = std.mem.indexOfScalarPos(u8, input, p1.? + 1,']') orelse return error.MissingClose;
-        const one = input[p1.? + 1..p2];
-        if (one.len == 1) {
-            try res.append(allocator, .{
-                .op = .Set,
-                .val1 = one[0],
-            });
-        } else if (one.len == 2 and one[0] == '*') {
-            try res.append(allocator, .{
-                .op = .Mul,
-                .val1 = try std.fmt.parseInt(u8, one[1..], 10),
-            });
-        } else if (one.len == 2 and one[0] == '/') {
-            try res.append(allocator, .{
-                .op = .Div,
-                .val1 = try std.fmt.parseInt(u8, one[1..], 10),
-            });
-        } else if (one.len == 4 and one[1] == '-' and one[2] == '>') {
-            try res.append(allocator, .{
-                .op = .Replace,
-                .val1 = one[0],
-                .val2 = one[3],
-            });
-        } else if (one.len == 3 and one[0] == 'o') {
-            try res.append(allocator, .{
-                .op = .Oct,
-            });
-        } else if (one.len == 4 and one[0] == 'b') {
-            try res.append(allocator, .{
-                .op = .Bksp,
-            });
-        } else {
-            return error.InvalidButton;
+    pub fn fromString(s: []const u8) !Button {
+        if (s.len == 1) {
+            return .{ .set = s[0] };
         }
-        p1 = std.mem.indexOfScalarPos(u8, input, p2 + 1,'[');
+        if (s.len == 2 and s[0] == '*') {
+            return .{ .mul = try std.fmt.parseInt(u8, s[1..], 10) };
+        }
+        if (s.len == 2 and s[0] == '/') {
+            return .{ .div = try std.fmt.parseInt(u8, s[1..], 10) };
+        }
+        if (s.len == 4 and s[1] == '-' and s[2] == '>') {
+            if (s[0] == '0') {
+                return .{ .replaceFrom0 = s[3] };
+            } else {
+                return .{ .replace = .{ .from = s[0], .to = s[3] } };
+            }
+        }
+        if (s.len == 3 and s[0] == 'o') {
+            return .{ .oct = undefined };
+        }
+        if (s.len == 4 and s[0] == 'b') {
+            return .{ .bksp = undefined };
+        }
+        return error.InvalidButton;
     }
-    return res;
-}
 
-fn press(num: [4]u8, btn: Button) ![4]u8 {
-    var res = num;
-    switch (btn.op) {
-        .Set => {
-            res[0] = res[1];
-            res[1] = res[2];
-            res[2] = res[3];
-            res[3] = btn.val1;
-        },
-        .Mul => {
-            var v = try std.fmt.parseInt(u32, &res, 10);
-            v *= btn.val1;
-            if (v <= 9999) {
+    pub fn press(self: Button, num: [4]u8) ![4]u8 {
+        var res = num;
+        switch (self) {
+            .set => |char| {
+                std.mem.copyForwards(u8, &res, res[1..]);
+                res[res.len - 1] = char;
+            },
+            .mul => |val| {
+                var v = try std.fmt.parseInt(u32, &res, 10);
+                v *= val;
+                if (v <= 9999) {
+                    _ = std.fmt.printInt(&res, v, 10, .lower, .{ .fill = '0', .width = 4 });
+                }
+            },
+            .div => |val| {
+                var v = try std.fmt.parseInt(u32, &res, 10);
+                v = @divFloor(v, val);
                 _ = std.fmt.printInt(&res, v, 10, .lower, .{ .fill = '0', .width = 4 });
-            }
-        },
-        .Div => {
-            var v = try std.fmt.parseInt(u16, &res, 10);
-            v = @divFloor(v, btn.val1);
-            _ = std.fmt.printInt(&res, v, 10, .lower, .{ .fill = '0', .width = 4 });
-        },
-        .Bksp => {
-            res[3] = res[2];
-            res[2] = res[1];
-            res[1] = res[0];
-            res[0] = '0';
-        },
-        .Oct => {
-            const v = try std.fmt.parseInt(u16, &res, 10);
-            if (v < 4096) {
-                _ = std.fmt.printInt(&res, v, 8, .lower, .{ .fill = '0', .width = 4 });
-            }
-        },
-        .Replace => {
-            if (btn.val1 == '0') {
-                // special handling :(
+            },
+            .bksp => {
+                std.mem.copyBackwards(u8, res[1..], res[0 .. res.len - 1]);
+                res[0] = '0';
+            },
+            .oct => {
+                const v = try std.fmt.parseInt(u32, &res, 10);
+                if (v < 4096) {
+                    _ = std.fmt.printInt(&res, v, 8, .lower, .{ .fill = '0', .width = 4 });
+                }
+            },
+            .replaceFrom0 => |to| { // special handling :(
                 if (res[0] == '0') {
                     res[0] = 0;
                     if (res[1] == '0') {
@@ -109,10 +91,25 @@ fn press(num: [4]u8, btn: Button) ![4]u8 {
                         }
                     }
                 }
-            }
-            std.mem.replaceScalar(u8, &res, btn.val1, btn.val2);
-            std.mem.replaceScalar(u8, &res, 0, '0');
+                std.mem.replaceScalar(u8, &res, '0', to);
+                std.mem.replaceScalar(u8, &res, 0, '0');
+            },
+            .replace => |args| { // special handling :(
+                std.mem.replaceScalar(u8, &res, args.from, args.to);
+            },
         }
+        return res;
+    }
+};
+
+fn parseButtons(allocator: Allocator, input: []const u8) !std.ArrayList(Button) {
+    var res: std.ArrayList(Button) = .empty;
+    errdefer res.deinit(allocator);
+    var next = std.mem.indexOfScalar(u8, input, '[');
+    while (next) |p1| {
+        const p2 = std.mem.indexOfScalarPos(u8, input, p1 + 1, ']') orelse return error.MissingClose;
+        try res.append(allocator, try .fromString(input[p1 + 1 .. p2]));
+        next = std.mem.indexOfScalarPos(u8, input, p2 + 1, '[');
     }
     return res;
 }
@@ -126,15 +123,15 @@ fn part1(allocator: Allocator, buttons: []const Button) !usize {
 
     var res: usize = 0;
     for (buttons) |btn1| {
-        const num1 = try press(zero, btn1);
+        const num1 = try btn1.press(zero);
         const e1 = try numbers.getOrPut(num1);
         if (!e1.found_existing) res += try std.fmt.parseInt(usize, &num1, 10);
         for (buttons) |btn2| {
-            const num2 = try press(num1, btn2);
+            const num2 = try btn2.press(num1);
             const e2 = try numbers.getOrPut(num2);
             if (!e2.found_existing) res += try std.fmt.parseInt(usize, &num2, 10);
             for (buttons) |btn3| {
-                const num3 = try press(num2, btn3);
+                const num3 = try btn3.press(num2);
                 const e3 = try numbers.getOrPut(num3);
                 if (!e3.found_existing) res += try std.fmt.parseInt(usize, &num3, 10);
             }
@@ -144,7 +141,7 @@ fn part1(allocator: Allocator, buttons: []const Button) !usize {
 }
 
 fn part2(allocator: Allocator, buttons: []const Button) !usize {
-    const zero: [4]u8 = .{'0', '0', '0', '0'};
+    const zero: [4]u8 = .{ '0', '0', '0', '0' };
 
     var numbers_set: std.AutoHashMap([4]u8, void) = .init(allocator);
     defer numbers_set.deinit();
@@ -157,7 +154,7 @@ fn part2(allocator: Allocator, buttons: []const Button) !usize {
     var res: usize = 0;
     while (new_numbers.pop()) |num| {
         for (buttons) |btn| {
-            const new_num = try press(num, btn);
+            const new_num = try btn.press(num);
             if (!numbers_set.contains(new_num)) {
                 try numbers_set.put(new_num, undefined);
                 res += try std.fmt.parseInt(usize, &new_num, 10);
