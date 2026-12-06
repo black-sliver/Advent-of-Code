@@ -118,50 +118,50 @@ fn press(num: [4]u8, btn: Button) ![4]u8 {
 }
 
 fn part1(allocator: Allocator, buttons: []const Button) !usize {
+    const zero: [4]u8 = .{ '0', '0', '0', '0' };
+
     var numbers: std.AutoHashMap([4]u8, void) = .init(allocator);
     defer numbers.deinit();
-    const num0: [4]u8 = .{'0', '0', '0', '0'};
-    try numbers.put(num0, undefined);
+    try numbers.put(zero, undefined);
+
+    var res: usize = 0;
     for (buttons) |btn1| {
-        const num1 = try press(num0, btn1);
-        try numbers.put(num1, undefined);
+        const num1 = try press(zero, btn1);
+        const e1 = try numbers.getOrPut(num1);
+        if (!e1.found_existing) res += try std.fmt.parseInt(usize, &num1, 10);
         for (buttons) |btn2| {
             const num2 = try press(num1, btn2);
-            try numbers.put(num2, undefined);
+            const e2 = try numbers.getOrPut(num2);
+            if (!e2.found_existing) res += try std.fmt.parseInt(usize, &num2, 10);
             for (buttons) |btn3| {
                 const num3 = try press(num2, btn3);
-                try numbers.put(num3, undefined);
+                const e3 = try numbers.getOrPut(num3);
+                if (!e3.found_existing) res += try std.fmt.parseInt(usize, &num3, 10);
             }
         }
-    }
-    var res: usize = 0;
-    var it = numbers.keyIterator();
-    while (it.next()) |key| {
-        res += try std.fmt.parseInt(usize, key, 10);
     }
     return res;
 }
 
 fn part2(allocator: Allocator, buttons: []const Button) !usize {
+    const zero: [4]u8 = .{'0', '0', '0', '0'};
+
     var numbers_set: std.AutoHashMap([4]u8, void) = .init(allocator);
     defer numbers_set.deinit();
-    try numbers_set.put(.{'0', '0', '0', '0'}, undefined);
+    try numbers_set.put(zero, undefined);
+
+    var new_numbers: std.ArrayList([4]u8) = try .initCapacity(allocator, buttons.len + 1);
+    defer new_numbers.deinit(allocator);
+    new_numbers.appendAssumeCapacity(zero);
 
     var res: usize = 0;
-
-    var last_count: u32 = 0;
-    while (last_count != numbers_set.count()) {
-        last_count = numbers_set.count();
+    while (new_numbers.pop()) |num| {
         for (buttons) |btn| {
-            // TODO: don't recheck already checked numbers
-            var it = numbers_set.keyIterator();
-            while (it.next()) |num| {
-                const new_num = try press(num.*, btn);
-                if (!numbers_set.contains(new_num)) {
-                    try numbers_set.put(new_num, undefined);
-                    res += try std.fmt.parseInt(usize, &new_num, 10);
-                    break; // invalidates iterator
-                }
+            const new_num = try press(num, btn);
+            if (!numbers_set.contains(new_num)) {
+                try numbers_set.put(new_num, undefined);
+                res += try std.fmt.parseInt(usize, &new_num, 10);
+                try new_numbers.append(allocator, new_num);
             }
         }
     }
