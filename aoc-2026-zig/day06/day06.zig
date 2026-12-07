@@ -417,7 +417,13 @@ test "sample" {
     }
     try std.testing.expectEqual(6, try findCenter(allocator, &nodes));
     const res = try nodesToGrid(allocator, &nodes);
-    printGrid(res);
+    // printGrid(res);
+    // check that all numbers are unique
+    for (res, 0..) |a, i| {
+        for (res[i + 1 ..]) |b| {
+            try std.testing.expect(a != b);
+        }
+    }
     defer allocator.free(res);
 }
 
@@ -461,6 +467,12 @@ test "5x5" {
     }
     try std.testing.expectEqual(13, try findCenter(allocator, &nodes));
     const res = try nodesToGrid(allocator, &nodes);
-    printGrid(res);
+    // printGrid(res);
+    // check that all numbers are unique
+    for (res, 0..) |a, i| {
+        for (res[i + 1 ..]) |b| {
+            try std.testing.expect(a != b);
+        }
+    }
     defer allocator.free(res);
 }
