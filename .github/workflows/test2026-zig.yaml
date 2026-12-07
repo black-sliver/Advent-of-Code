@@ -18,15 +18,21 @@ jobs:
       - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29  # v2.2.1
         with:
           version: 0.17.1
+      - name: Install Dependencies (apt)
+        run: sudo apt install libz3-dev
+      - name: Build z3 import
+        run: |
+          cd aoc-2026-zig/day07
+          zig translate-c /usr/include/z3.h > z3_c.zig
       - name: Build-Test
         run: |
           cd aoc-2026-zig
-          zig build-exe -OReleaseFast main.zig
+          zig build-exe -OReleaseFast main.zig -lc -lz3
       - name: Run Tests (Debug)
         run: |
           cd aoc-2026-zig
-          zig test main.zig
+          zig test main.zig -lc -lz3
       - name: Run Tests (Release)
         run: |
           cd aoc-2026-zig
-          zig test -OReleaseFast main.zig
+          zig test -OReleaseFast main.zig -lc -lz3

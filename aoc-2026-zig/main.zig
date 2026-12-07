@@ -1,3 +1,5 @@
+// run/build with -lc -lz3
+// i.e. `zig build-exe -OReleaseFast -lc -lz3 main.zig`
 const std = @import("std");
 const Io = std.Io;
 
@@ -8,7 +10,7 @@ const days = [_]type{
     @import("day04/day04.zig"),
     @import("day05/day05.zig"),
     @import("day06/day06.zig"),
-    // @import("day07/day07.zig"),
+    @import("day07/day07.zig"),
     // @import("day08/day08.zig"),
     // @import("day09/day09.zig"),
     // @import("day10/day10.zig"),
