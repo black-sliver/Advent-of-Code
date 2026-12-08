@@ -2,17 +2,15 @@ const std = @import("std");
 const Io = std.Io;
 
 fn getStep(p: usize) usize {
-    // p is 0-based
+    // p is 0-based, result is 0-based
     // step = floor((-1 + sqrt(1 + 8 * p)) / 2)
     const fp: f64 = @floatFromInt(p);
-    const fr = (@sqrt(1 + 8 * fp) - 1) / 2 + 1;
-    return @intFromFloat(fr);
+    return @intFromFloat((@sqrt(1 + 8 * fp) - 1) / 2);
 }
 
 fn getPrevLen(step: usize) usize {
-    std.debug.assert(step >= 1);
-    // n * (n + 1) / 2; n = step - 1
-    return @divTrunc((step - 1) * step, 2); // or divExact
+    // step is 0-based
+    return @divTrunc((step + 1) * step, 2); // or divExact
 }
 
 fn getChar(seed: []const u8, pos: usize) u8 {
@@ -20,8 +18,8 @@ fn getChar(seed: []const u8, pos: usize) u8 {
         return seed[pos];
     const step = getStep(pos - seed.len);
     const step_out_start = seed.len + getPrevLen(step);
-    const d = pos - step_out_start;
-    const src_pos = (step - 1 + step - 1) - d;
+    const pos_in_step = pos - step_out_start;
+    const src_pos = step + step - pos_in_step;
     return getChar(seed, src_pos);
 }
 
@@ -75,21 +73,21 @@ pub fn main(init: std.process.Init) !void {
 }
 
 test "prevLen" {
-    try std.testing.expectEqual(3, getPrevLen(3));
+    try std.testing.expectEqual(3, getPrevLen(2));
 }
 
 test "step" {
-    try std.testing.expectEqual(1, getStep(0));
-    try std.testing.expectEqual(2, getStep(1));
-    try std.testing.expectEqual(2, getStep(2));
-    try std.testing.expectEqual(3, getStep(3));
-    try std.testing.expectEqual(3, getStep(4));
-    try std.testing.expectEqual(3, getStep(5));
-    try std.testing.expectEqual(4, getStep(6));
-    try std.testing.expectEqual(4, getStep(7));
-    try std.testing.expectEqual(4, getStep(8));
-    try std.testing.expectEqual(4, getStep(9));
-    try std.testing.expectEqual(5, getStep(10));
+    try std.testing.expectEqual(0, getStep(0));
+    try std.testing.expectEqual(1, getStep(1));
+    try std.testing.expectEqual(1, getStep(2));
+    try std.testing.expectEqual(2, getStep(3));
+    try std.testing.expectEqual(2, getStep(4));
+    try std.testing.expectEqual(2, getStep(5));
+    try std.testing.expectEqual(3, getStep(6));
+    try std.testing.expectEqual(3, getStep(7));
+    try std.testing.expectEqual(3, getStep(8));
+    try std.testing.expectEqual(3, getStep(9));
+    try std.testing.expectEqual(4, getStep(10));
 }
 
 test "simple" {
