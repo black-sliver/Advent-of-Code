@@ -1,5 +1,6 @@
-// run/build with -lc -lz3
-// i.e. `zig build-exe -OReleaseFast -lc -lz3 main.zig`
+// run/build with -lc -lz3 -fllvm
+// i.e. `zig build-exe -OReleaseFast -lc -lz3 -fllvm main.zig`
+// day09 breaks non-llvm-backend
 const std = @import("std");
 const Io = std.Io;
 
@@ -12,7 +13,7 @@ const days = [_]type{
     @import("day06/day06.zig"),
     @import("day07/day07.zig"),
     @import("day08/day08.zig"),
-    // @import("day09/day09.zig"),
+    @import("day09/day09.zig"),
     // @import("day10/day10.zig"),
     // @import("day11/day11.zig"),
     // @import("day12/day12.zig"),
@@ -48,15 +49,21 @@ pub fn main(init: std.process.Init) !void {
         try stdout.flush();
 
         const t1 = Io.Clock.now(.boot, init.io);
-        try day.main(init);
-        const t2 = Io.Clock.now(.boot, init.io);
-        const elapsed = t1.durationTo(t2);
-        const elapsed_ms = @as(f64, @floatFromInt(elapsed.toNanoseconds())) / std.time.ns_per_ms;
-        total_ms += elapsed_ms;
-
-        try stdout.print("took  {d:8.3} ms\n\n", .{elapsed_ms});
+        var ok = true;
+        day.main(init) catch {
+            ok = false;
+        };
+        if (ok) {
+            const t2 = Io.Clock.now(.boot, init.io);
+            const elapsed = t1.durationTo(t2);
+            const elapsed_ms = @as(f64, @floatFromInt(elapsed.toNanoseconds())) / std.time.ns_per_ms;
+            total_ms += elapsed_ms;
+            try stdout.print("took        {d:8.3} ms\n\n", .{elapsed_ms});
+        } else {
+            try stdout.print("FAILED - try `-fllvm -OReleaseSafe`\n\n", .{});
+        }
     }
-    try stdout.print("=================\ntotal {d:8.3} ms\n", .{total_ms});
+    try stdout.print("=======================\ntotal       {d:8.3} ms\n", .{total_ms});
 }
 
 test {
