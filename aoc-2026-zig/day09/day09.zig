@@ -546,15 +546,13 @@ const PCB = struct {
         return changed;
     }
 
-    fn repairFullyAttempt(self: *PCB, x: u32, y: u32, steps: usize, dir: Conn, visited: []bool) !bool {
-        const width = self.width;
+    fn repairFullyAttempt(self: *PCB, x: u32, y: u32, steps: usize, dir: Conn) !bool {
         if (steps == 0 and x == 0 and y == 0) {
             return true; // done
         }
-        if (visited[y * width + x]) { // NOTE: relying on this breaks tail recursion
+        if (steps == 0) {
             return false; // loop
         }
-        std.debug.assert(steps > 0);
         var new_x = x;
         var new_y = y;
         var from: Conn = .{};
@@ -579,10 +577,6 @@ const PCB = struct {
         }
         const tile = self.get(new_x, new_y);
         std.debug.assert(@backingInt(tile) & @backingInt(from) != 0); // dead ends should be caught earlier
-        visited[y * width + x] = true;
-        defer {
-            visited[y * width + x] = false;
-        } // this disables tail recursion
         const new_dirs: Conn = @fromBackingInt(@backingInt(tile) ^ @backingInt(from));
         if (!tile.valid()) {
             const neighbors = self.getNeighbors(new_x, new_y);
@@ -597,7 +591,7 @@ const PCB = struct {
                     const new_tile: Conn = @fromBackingInt(@backingInt(new_dir) | @backingInt(from));
                     self.put(new_x, new_y, new_tile);
                     const ok = self.updateDirectNeighbors(new_x, new_y);
-                    if (ok and try self.repairFullyAttempt(new_x, new_y, steps - 1, new_dir, visited))
+                    if (ok and try self.repairFullyAttempt(new_x, new_y, steps - 1, new_dir))
                         return true;
                     self.putNeighbors(new_x, new_y, neighbors);
                 }
@@ -606,16 +600,14 @@ const PCB = struct {
             self.put(new_x, new_y, tile);
             return false; // dead end
         }
-        return self.repairFullyAttempt(new_x, new_y, steps - 1, new_dirs, visited);
+        return self.repairFullyAttempt(new_x, new_y, steps - 1, new_dirs);
     }
 
-    pub fn repairFully(self: *PCB, allocator: Allocator) !void {
+    pub fn repairFully(self: *PCB) !void {
         while (self.repairMore()) {}
         // TODO: convert existing segments to "nets" that are fast to traverse
         const total_steps: usize = self.tiles.len - self.countObstructions();
-        const visited = try allocator.alloc(bool, self.tiles.len);
-        defer allocator.free(visited);
-        const ok = try self.repairFullyAttempt(0, 0, total_steps, Dir.right, visited);
+        const ok = try self.repairFullyAttempt(0, 0, total_steps, Dir.right);
         if (!ok) return error.CouldNotRepair;
     }
 };
@@ -648,7 +640,7 @@ pub fn main(init: std.process.Init) !void {
     const result1 = pcb.printTime();
     try stdout.print("Part1: {d}\n", .{result1});
 
-    try pcb.repairFully(allocator);
+    try pcb.repairFully();
     const result2 = pcb.printTime();
     try stdout.print("Part2: {d}\n", .{result2});
 }
@@ -666,7 +658,7 @@ test "3x3 sample" {
         try pcb.parseLine(allocator, y, line);
     }
     try std.testing.expectEqual(50104, pcb.printTime());
-    try pcb.repairFully(allocator); // check that it's detected as solved
+    try pcb.repairFully(); // check that it's detected as solved
 }
 
 test "small sample" {
@@ -686,7 +678,7 @@ test "small sample" {
     }
     pcb.repairPartially();
     try std.testing.expectEqual(290521, pcb.printTime());
-    try pcb.repairFully(allocator);
+    try pcb.repairFully();
     try std.testing.expectEqual(662985, pcb.printTime());
 }
 
@@ -711,6 +703,6 @@ test "larger sample" {
     }
     pcb.repairPartially();
     try std.testing.expectEqual(1853455, pcb.printTime());
-    try pcb.repairFully(allocator);
+    try pcb.repairFully();
     try std.testing.expectEqual(2663193, pcb.printTime());
 }
