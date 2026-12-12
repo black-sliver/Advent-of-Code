@@ -33,6 +33,10 @@ const Range = struct {
     }
 };
 
+fn sortRange(_: void, lhs: Range, rhs: Range) bool {
+    return lhs.min < rhs.min;
+}
+
 const Ins = struct {
     op: Op,
     imm: i64,
@@ -120,19 +124,17 @@ const Ins = struct {
                 }
             }
             // merge
-            // FIXME: this is very slow for the real input :( - TODO: keep the ranges sorted?
+            std.mem.sortUnstable(Range, ranges.items, {}, sortRange);
             n = ranges.items.len;
             for (0..n - 1) |i| {
-                for (i + 1..n) |j| {
-                    const back_idx = n - 1 - i;
-                    const front_idx = n - 1 - j;
-                    const back_range = ranges.items[back_idx];
-                    var front_range = &ranges.items[front_idx];
-                    if (front_range.overlaps(back_range)) {
-                        front_range.merge(back_range);
-                        _ = ranges.swapRemove(back_idx);
-                        break;
-                    }
+                const back_idx = n - 1 - i;
+                const front_idx = n - 1 - i - 1;
+                const back_range = ranges.items[back_idx];
+                var front_range = &ranges.items[front_idx];
+                if (front_range.overlaps(back_range)) {
+                    front_range.merge(back_range);
+                    _ = ranges.swapRemove(back_idx);
+                    break;
                 }
             }
         }
@@ -144,7 +146,7 @@ const Ins = struct {
         var res: Ins = .{
             .op = if (action[4] == '+') .add else .sub,
             .imm = 0,
-            .cond = .{ .always = undefined },
+            .cond = .{ .always = {} },
         };
         if (res.op == .add) {
             res.imm = try std.fmt.parseInt(i64, action[6..], 10);
