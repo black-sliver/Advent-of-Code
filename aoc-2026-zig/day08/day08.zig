@@ -63,12 +63,12 @@ pub fn main(init: std.process.Init) !void {
 
     var result1 = try allocator.alloc(u8, len);
     defer allocator.free(result1);
-    for (0..len) |i| result1[i] = getChar(seed.?, start - 1 + i);
+    for (0..len, start - 1..) |i, j| result1[i] = getChar(seed.?, j);
     try stdout.print("Part1: {s}\n", .{result1});
 
     var result2 = try allocator.alloc(u8, len);
     defer allocator.free(result2);
-    for (0..len) |i| result2[i] = getChar(seed.?, 100000000000000 + start - 1 + i);
+    for (0..len, 100000000000000 + start - 1..) |i, j| result2[i] = getChar(seed.?, j);
     try stdout.print("Part2: {s}\n", .{result2});
 }
 
