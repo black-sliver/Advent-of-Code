@@ -626,8 +626,8 @@ pub fn main(init: std.process.Init) !void {
     const stdout = &outw.interface;
     defer stdout.flush() catch {};
 
-    const allocator = init.gpa;
-    //const allocator = init.arena.allocator();
+    //const allocator = init.gpa;
+    const allocator = init.arena.allocator();
 
     var read_buf: [4096]u8 = undefined;
     var file = try std.Io.Dir.cwd().openFile(io, "input.txt", .{ .mode = .read_only });

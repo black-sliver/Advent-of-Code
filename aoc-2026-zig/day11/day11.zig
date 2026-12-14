@@ -168,7 +168,7 @@ const Ins = struct {
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
-    var stdout_buf: [38]u8 = undefined;
+    var stdout_buf: [48]u8 = undefined;
     var outw = Io.File.stdout().writer(io, &stdout_buf);
     const stdout = &outw.interface;
     defer stdout.flush() catch {};
@@ -194,7 +194,6 @@ pub fn main(init: std.process.Init) !void {
 
     const result1 = acc;
     try stdout.print("Part1: {d}\n", .{result1});
-    try stdout.flush();
 
     var ranges: std.ArrayList(Range) = try .initCapacity(allocator, 1 + instrs.items.len);
     defer ranges.deinit(allocator);

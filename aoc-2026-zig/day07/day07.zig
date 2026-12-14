@@ -476,7 +476,7 @@ fn solveComplicated(allocator: Allocator, name: []const u8, instructions: *const
 
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
-    var stdout_buf: [36]u8 = undefined;
+    var stdout_buf: [38]u8 = undefined;
     var outw = Io.File.stdout().writer(io, &stdout_buf);
     const stdout = &outw.interface;
     defer stdout.flush() catch {};
@@ -484,7 +484,7 @@ pub fn main(init: std.process.Init) !void {
     //const allocator = init.gpa;
     const allocator = init.arena.allocator();
 
-    var read_buf: [1024]u8 = undefined;
+    var read_buf: [4096]u8 = undefined;
     var file = try std.Io.Dir.cwd().openFile(io, "input.txt", .{ .mode = .read_only });
     defer file.close(io);
     var file_reader = file.reader(io, &read_buf);

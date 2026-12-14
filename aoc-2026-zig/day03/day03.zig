@@ -75,10 +75,7 @@ pub fn main(init: std.process.Init) !void {
     //const allocator = init.gpa;
     const allocator = init.arena.allocator();
 
-    var map: std.AutoHashMap(u32, u32) = .init(allocator);
-    defer map.deinit(); // could be skipped when using arena
-
-    var read_buf: [1024]u8 = undefined;
+    var read_buf: [4096]u8 = undefined;
     var file = try std.Io.Dir.cwd().openFile(io, "input.txt", .{ .mode = .read_only });
     defer file.close(io);
     var file_reader = file.reader(io, &read_buf);
