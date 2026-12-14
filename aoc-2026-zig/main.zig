@@ -16,7 +16,7 @@ const days = [_]type{
     @import("day09/day09.zig"),
     @import("day10/day10.zig"),
     @import("day11/day11.zig"),
-    // @import("day12/day12.zig"),
+    @import("day12/day12.zig"),
 };
 
 fn cdDay(io: Io, comptime day: usize) !void {

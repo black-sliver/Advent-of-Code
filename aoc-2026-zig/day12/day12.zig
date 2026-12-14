@@ -914,10 +914,98 @@ fn shortestHorizontalPath(
     return min - 1;
 }
 
-const ParseState = enum {
-    name,
-    recursive,
-    mundane,
+const InputParser = struct {
+    stage: ParseStage,
+    room_name: u8,
+    current_recursive_room: *RecursiveRoom,
+    maker: MundaneRoomMaker,
+    allocator: Allocator,
+    mundane_rooms: MundaneRoomMap,
+    recursive_rooms: RecursiveRoomMap,
+
+    const ParseStage = enum {
+        name,
+        spacer,
+        recursive,
+        mundane,
+    };
+
+    pub fn init(allocator: Allocator) !InputParser {
+        return .{
+            .stage = ParseStage.name,
+            .room_name = 0,
+            .current_recursive_room = undefined,
+            .maker = .init(),
+            .allocator = allocator,
+            .mundane_rooms = .init(allocator),
+            .recursive_rooms = .init(allocator),
+        };
+    }
+
+    pub fn deinit(self: *InputParser) void {
+        {
+            var it = self.recursive_rooms.valueIterator();
+            while (it.next()) |room| room.deinit(self.allocator);
+            self.recursive_rooms.deinit();
+        }
+        {
+            var it = self.mundane_rooms.valueIterator();
+            while (it.next()) |room| room.deinit(self.allocator);
+            self.mundane_rooms.deinit();
+        }
+        self.maker.deinit(self.allocator);
+    }
+
+    fn parseLine(self: *InputParser, line: []u8) !void {
+        switch (self.stage) {
+            .name => {
+                if (line.len == 0) return; // wait for next name line
+                self.room_name = line[6];
+                const e = try self.recursive_rooms.getOrPutValue(self.room_name, .init(self.room_name));
+                self.current_recursive_room = e.value_ptr;
+                self.stage = ParseStage.spacer;
+            },
+            .spacer => {
+                std.debug.assert(line.len == 0);
+                self.stage = ParseStage.recursive;
+            },
+            .recursive => {
+                if (line.len > 0) { // room line
+                    try self.current_recursive_room.appendRow(self.allocator, line);
+                } else { // room done
+                    self.stage = ParseStage.mundane;
+                }
+            },
+            .mundane => {
+                if (line.len > 0) { // room line
+                    try self.maker.appendRow(self.allocator, line);
+                } else { // room done -> create and reset
+                    const room = try self.maker.make(self.allocator);
+                    self.maker.clear();
+                    try self.mundane_rooms.put(self.room_name, room);
+                    self.stage = ParseStage.name;
+                }
+            },
+        }
+    }
+
+    fn finalize(self: *InputParser) !void {
+        if (self.maker.height > 0) { // EOF finished another room
+            std.debug.assert(self.stage == .mundane);
+            const room = try self.maker.make(self.allocator);
+            self.maker.clear();
+            try self.mundane_rooms.put(self.room_name, room);
+        } else {
+            std.debug.assert(self.stage == .name);
+        }
+    }
+
+    pub fn parse(self: *InputParser, reader: *Io.Reader) !void {
+        while (try reader.takeDelimiter('\n')) |line| {
+            try self.parseLine(line);
+        }
+        try self.finalize();
+    }
 };
 
 pub fn main(init: std.process.Init) !void {
@@ -935,58 +1023,89 @@ pub fn main(init: std.process.Init) !void {
     var file_reader = file.reader(io, &read_buf);
     const reader = &file_reader.interface;
 
-    var recursive_rooms: std.AutoHashMap(u8, RecursiveRoom) = .init(allocator);
-    defer recursive_rooms.deinit();
-    defer {
-        var it = recursive_rooms.valueIterator();
-        while (it.next()) |room| room.deinit(allocator);
-    }
+    var inputParser = try InputParser.init(allocator);
+    defer inputParser.deinit();
+    try inputParser.parse(reader);
 
-    var mundane_rooms: std.AutoHashMap(u8, MundaneRoom) = .init(allocator);
-    defer mundane_rooms.deinit();
-    defer {
-        var it = mundane_rooms.valueIterator();
-        while (it.next()) |room| room.deinit(allocator);
-    }
-
-    var maker: MundaneRoomMaker = .init();
-    defer maker.deinit(allocator);
-
-    var state = ParseState.name;
-    var room_name: u8 = 0;
-    var current_recursive_room: *RecursiveRoom = undefined;
-
-    while (try reader.takeDelimiter('\n')) |line| {
-        if (state == ParseState.name) {
-            if (line.len == 0) continue; // wait for next name line
-            room_name = line[6];
-            const e = try recursive_rooms.getOrPutValue(room_name, .init(room_name));
-            current_recursive_room = e.value_ptr;
-            _ = try reader.discardDelimiterInclusive('\n'); // skip one (empty) line
-            state = ParseState.recursive;
-        } else if (state == ParseState.recursive) {
-            if (line.len > 0) { // room line
-                try current_recursive_room.appendRow(allocator, line);
-            } else { // room done
-                state = ParseState.mundane;
-            }
-        } else if (state == ParseState.mundane) {
-            if (line.len > 0) { // room line
-                try maker.appendRow(allocator, line);
-            } else { // room done -> create and reset
-                const room = try maker.make(allocator);
-                maker.clear();
-                try mundane_rooms.put(room_name, room);
-                state = ParseState.name;
-            }
-        }
-    }
-    if (maker.height > 0) { // EOF finished another room
-        const room = try maker.make(allocator);
-        maker.clear();
-        try mundane_rooms.put(room_name, room);
-    }
-
-    const result1 = try shortestHorizontalPath(allocator, 'T', 8, &recursive_rooms, &mundane_rooms);
+    const recursive_rooms = &inputParser.recursive_rooms;
+    const mundane_rooms = &inputParser.mundane_rooms;
+    const result1 = try shortestHorizontalPath(allocator, 'T', 8, recursive_rooms, mundane_rooms);
     try stdout.print("Part1: {d}\n", .{result1});
+}
+
+test "sample" {
+    const allocator = std.testing.allocator;
+    const sample =
+        \\Room "T":
+        \\
+        \\92tt9
+        \\2929t
+        \\TTt2T
+        \\ttt29
+        \\99t9t
+        \\
+        \\##.##
+        \\##..#
+        \\..#..
+        \\#...#
+        \\##.##
+        \\
+        \\
+        \\Room "t":
+        \\
+        \\t9tt9
+        \\9t2tt
+        \\t9t9t
+        \\tt22t
+        \\9tt29
+        \\
+        \\##.##
+        \\##..#
+        \\..#..
+        \\#..##
+        \\##.##
+        \\
+        \\
+        \\Room "9":
+        \\
+        \\92229
+        \\ttt9t
+        \\t2ttt
+        \\t9t29
+        \\9tt9t
+        \\
+        \\##.##
+        \\###.#
+        \\..#..
+        \\#.###
+        \\##.##
+        \\
+        \\
+        \\Room "2":
+        \\
+        \\92299
+        \\222t2
+        \\222t2
+        \\9t222
+        \\29229
+        \\
+        \\##.##
+        \\#..##
+        \\..#..
+        \\##..#
+        \\##.##
+    ;
+
+    var reader = std.Io.Reader.fixed(sample);
+
+    var inputParser = try InputParser.init(allocator);
+    defer inputParser.deinit();
+    try inputParser.parse(&reader);
+
+    const recursive_rooms = &inputParser.recursive_rooms;
+    const mundane_rooms = &inputParser.mundane_rooms;
+    const result1 = try shortestHorizontalPath(allocator, 'T', 0, recursive_rooms, mundane_rooms);
+    try std.testing.expectEqual(40, result1);
+    const result2 = try shortestHorizontalPath(allocator, 'T', 8, recursive_rooms, mundane_rooms);
+    try std.testing.expectEqual(19472200, result2);
 }
