@@ -1,4 +1,3 @@
-// this needs -fllvm :S
 // I have considered switching to nets, but it turned out to work this way.
 // It's just a lot of code.
 
@@ -6,11 +5,17 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-const Conn = packed struct(u4) {
+const conn_bit_alignment = 8;
+// NOTE: Non-LLVM backend generates bad code for Conn (tiles) being only 4 bits.
+//       LLVM seems to generate faster code for Conn (tiles) being 8 bits, so always use 8 bits.
+//       Otherwise we could switch on `builtin.zig_backend == .stage2_llvm`.
+
+const Conn = packed struct(@Int(.unsigned, conn_bit_alignment)) {
     left: bool = false,
     right: bool = false,
     above: bool = false,
     below: bool = false,
+    _reserved: @Int(.unsigned, conn_bit_alignment - 4) = 0,
 
     const horizontal: Conn = .{ .left = true, .right = true };
     const vertical: Conn = .{ .above = true, .below = true };
@@ -137,6 +142,7 @@ const PCB = struct {
 
     /// Helper to detect if a placement forms a loop (that is probably invalid)
     fn isInvalid(self: *const PCB, start_x: usize, start_y: usize, from_x: usize, from_y: usize, dir: Conn) bool {
+        // TODO: detect if loop is actually valid and PCB is solved.
         var to_x = from_x;
         var to_y = from_y;
         var from_dir: Conn = .{};
@@ -185,6 +191,7 @@ const PCB = struct {
             std.debug.assert(y == 0);
             self.tiles = try allocator.alloc(Conn, line.len * line.len); // assume square
             self.width = line.len;
+            @memset(self.tiles, Conn.obstruction);
         } else if (line.len != self.width) {
             return error.InconsistentWidth;
         }
@@ -265,23 +272,22 @@ const PCB = struct {
                 for (0..width) |x| {
                     const tile = self.get(x, y);
                     if (tile.valid()) continue;
-                    const possible: Conn = .{
+                    const required: Conn = .{
+                        .left = x > 0 and self.get(x - 1, y).right and self.get(x - 1, y).valid(),
+                        .right = x < width - 1 and self.get(x + 1, y).left and self.get(x + 1, y).valid(),
+                        .above = y > 0 and self.get(x, y - 1).below and self.get(x, y - 1).valid(),
+                        .below = y < height - 1 and self.get(x, y + 1).above and self.get(x, y + 1).valid(),
+                    };
+                    // NOTE: the previous implementation generated bad code here for the non-llvm backend!
+                    const new_tile = if (required != Conn.obstruction and required.valid()) required else Conn{
                         .left = x > 0 and self.get(x - 1, y).right,
                         .right = x < width - 1 and self.get(x + 1, y).left,
                         .above = y > 0 and self.get(x, y - 1).below,
                         .below = y < height - 1 and self.get(x, y + 1).above,
                     };
-                    const required: Conn = .{
-                        .left = possible.left and x > 0 and self.get(x - 1, y).valid(),
-                        .right = possible.right and x < width - 1 and self.get(x + 1, y).valid(),
-                        .above = possible.above and y > 0 and self.get(x, y - 1).valid(),
-                        .below = possible.below and y < height - 1 and self.get(x, y + 1).valid(),
-                    };
-                    const new_tile = if (required != Conn.obstruction and required.valid()) required else possible;
-                    if (new_tile != tile) {
-                        self.put(x, y, new_tile);
-                        changed = true;
-                    }
+                    if (new_tile == tile) continue;
+                    self.put(x, y, new_tile);
+                    changed = true;
                 }
             }
         }
@@ -585,6 +591,7 @@ const PCB = struct {
             // NOTE: to make this (even) faster, we'd need to create a copy of all tiles, I think?
             inline for (@typeInfo(Conn).@"struct".field_names) |field| {
                 // iterate over all 4 directions, field is left, right, above or below
+                if (field.len == 9) continue; // "_reserved"
                 if (@field(new_dirs, field)) {
                     var new_dir = Conn{};
                     @field(new_dir, field) = true;
@@ -661,16 +668,18 @@ test "3x3 sample" {
     try pcb.repairFully(); // check that it's detected as solved
 }
 
-test "small sample" {
+const smaller_sample_input = .{
+    "...#..",
+    "......",
+    "F...F.",
+    "L..7..",
+    "......",
+    "...#..",
+};
+
+test "small sample partial repair" {
     const allocator = std.testing.allocator;
-    const input = .{
-        "...#..",
-        "......",
-        "F...F.",
-        "L..7..",
-        "......",
-        "...#..",
-    };
+    const input = smaller_sample_input;
     var pcb: PCB = .empty;
     defer pcb.deinit(allocator);
     inline for (input, 0..) |line, y| {
@@ -678,24 +687,38 @@ test "small sample" {
     }
     pcb.repairPartially();
     try std.testing.expectEqual(290521, pcb.printTime());
+
+}
+
+test "small sample full repair" {
+    const allocator = std.testing.allocator;
+    const input = smaller_sample_input;
+    var pcb: PCB = .empty;
+    defer pcb.deinit(allocator);
+    inline for (input, 0..) |line, y| {
+        try pcb.parseLine(allocator, y, line);
+    }
+    pcb.repairPartially();
     try pcb.repairFully();
     try std.testing.expectEqual(662985, pcb.printTime());
 }
 
-test "larger sample" {
+const larger_sample_input = .{
+    "..........",
+    ".|.F..|...",
+    "..|....-..",
+    "...L.F-..J",
+    "L...#...-.",
+    ".....-...|",
+    "..7#L..|..",
+    "|.........",
+    "..||..-.-.",
+    "..........",
+};
+
+test "larger sample partial repair" {
     const allocator = std.testing.allocator;
-    const input = .{
-        "..........",
-        ".|.F..|...",
-        "..|....-..",
-        "...L.F-..J",
-        "L...#...-.",
-        ".....-...|",
-        "..7#L..|..",
-        "|.........",
-        "..||..-.-.",
-        "..........",
-    };
+    const input = larger_sample_input;
     var pcb: PCB = .empty;
     defer pcb.deinit(allocator);
     inline for (input, 0..) |line, y| {
@@ -703,6 +726,17 @@ test "larger sample" {
     }
     pcb.repairPartially();
     try std.testing.expectEqual(1853455, pcb.printTime());
+}
+
+test "larger sample full repair" {
+    const allocator = std.testing.allocator;
+    const input = larger_sample_input;
+    var pcb: PCB = .empty;
+    defer pcb.deinit(allocator);
+    inline for (input, 0..) |line, y| {
+        try pcb.parseLine(allocator, y, line);
+    }
+    pcb.repairPartially();
     try pcb.repairFully();
     try std.testing.expectEqual(2663193, pcb.printTime());
 }

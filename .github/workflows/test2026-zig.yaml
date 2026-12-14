@@ -31,8 +31,8 @@ jobs:
       - name: Run Tests (Debug)
         run: |
           cd aoc-2026-zig
-          zig test main.zig -lc -lz3 -fllvm
+          zig test main.zig -lc -lz3
       - name: Run Tests (Release)
         run: |
           cd aoc-2026-zig
-          zig test -OReleaseFast main.zig -lc -lz3 -fllvm
+          zig test -OReleaseFast main.zig -lc -lz3

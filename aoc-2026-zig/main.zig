@@ -1,6 +1,5 @@
-// run/build with -lc -lz3 -fllvm
-// i.e. `zig build-exe -OReleaseFast -lc -lz3 -fllvm main.zig`
-// day09 breaks non-llvm-backend
+// run/build with -lc -lz3
+// i.e. `zig build-exe -OReleaseFast -lc -lz3 main.zig`
 const std = @import("std");
 const Io = std.Io;
 
