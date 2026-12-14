@@ -16,3 +16,6 @@ zig-out/
 
 # intermediates
 *.c
+
+# generated
+z3_c.zig
